@@ -1,0 +1,24 @@
+{
+  "name": "racer-mobile",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "workspaces": [
+    "shared",
+    "server",
+    "client"
+  ],
+  "scripts": {
+    "dev:server": "npm run dev -w server",
+    "dev:client": "npm run dev -w client",
+    "build": "npm run build -w client",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test -w server --if-present",
+    "start": "npm run start -w server",
+    "prod": "npm run build && npm run start"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "license": "MIT"
+}

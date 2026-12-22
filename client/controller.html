@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <title>Racer Controller</title>
+    <style>
+      *, *::before, *::after { box-sizing: border-box; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+      html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: radial-gradient(ellipse at 50% 40%, #2b3440, #12161c 75%); color: #fff; font-family: 'Roboto Condensed', 'Arial Narrow', system-ui, sans-serif; }
+      #ctl { position: fixed; inset: 0; display: flex; flex-direction: column; gap: 10px;
+        padding: 10px max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
+      #bar { display: flex; align-items: center; gap: 10px; min-height: 40px; }
+      #dot { width: 11px; height: 11px; border-radius: 50%; background: #f0c060; flex: none; }
+      #dot.ok { background: #7fd07f; } #dot.bad { background: #e5483b; }
+      #status { flex: 1; font-size: 15px; opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      #bar button { height: 40px; padding: 0 14px; border-radius: 9px; border: 2px solid transparent; background: rgba(255,255,255,.12); color: #fff; font: 700 15px inherit; font-family: inherit; display: flex; align-items: center; gap: 7px; }
+      #bar button.on { border-color: #e8862e; background: rgba(232,134,46,.28); }
+      #pair { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; font-size: 18px; }
+      #pair input { font: 700 34px inherit; font-family: inherit; letter-spacing: 10px; text-transform: uppercase; width: 220px; text-align: center; padding: 10px; border-radius: 10px; border: 1px solid rgba(255,255,255,.25); background: rgba(58,66,76,.85); color: #fff; -webkit-user-select: text; user-select: text; }
+      #pair button { font: 700 20px inherit; font-family: inherit; padding: 13px 40px; border-radius: 10px; border: 0; background: #e8862e; color: #fff; }
+      /* round buttons, same look as the on-screen keys; --u is the big button size */
+      #pads { flex: 1; min-height: 0; display: none; position: relative; --u: min(47vh, 21vw); touch-action: none; }
+      #pads.on { display: block; }
+      .pad { position: absolute; width: var(--s); height: var(--s); border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+        border: 3px solid rgba(255,255,255,.6); background: rgba(58,66,76,.55); box-shadow: 0 4px 16px rgba(0,0,0,.4), inset 0 2px 10px rgba(255,255,255,.08);
+        font-weight: 700; font-size: max(12px, calc(var(--s) * .13)); letter-spacing: .5px; touch-action: none; }
+      .pad * { pointer-events: none; }
+      .pad svg { width: calc(var(--s) * var(--i, .36)); height: calc(var(--s) * var(--i, .36)); }
+      .pad.held { transform: scale(.94); border-color: #fff; background: rgba(255,255,255,.5); }
+      #left, #right { --s: var(--u); --i: .56; bottom: 0; }
+      #left { left: 0; } #right { left: calc(var(--u) + 14px); }
+      #gas { --s: var(--u); right: 0; bottom: 0; background: rgba(46,150,76,.7); } #gas.held { background: #4fcf77; }
+      #brake { --s: calc(var(--u) * .8); right: calc(var(--u) + 14px); bottom: 0; background: rgba(190,55,48,.7); } #brake.held { background: #ff6d60; }
+      #nitro { --s: calc(var(--u) * .6); right: calc(var(--u) * .2); bottom: calc(var(--u) + 10px); background: rgba(215,135,30,.75); } #nitro.held { background: #ffc253; }
+      #drift { --s: calc(var(--u) * .6); right: calc(var(--u) * 1.1 + 14px); bottom: calc(var(--u) * .8 + 12px); }
+      #meter { position: relative; width: 150px; height: 8px; border-radius: 4px; background: rgba(255,255,255,.16); display: none; }
+      #meter i { position: absolute; top: -4px; left: 50%; width: 16px; height: 16px; margin-left: -8px; border-radius: 50%; background: #e8862e; }
+      #meter.on { display: block; }
+    </style>
+  </head>
+  <body>
+    <div id="ctl">
+      <div id="bar">
+        <span id="dot"></span><span id="status">Connecting...</span>
+        <span id="meter"><i></i></span>
+        <button id="tilt" hidden><span data-icon="tilt"></span>Tilt</button>
+        <button id="reset" hidden><span data-icon="restart"></span>Reset car</button>
+        <button id="full"><span data-icon="maximize"></span></button>
+      </div>
+      <div id="pair">
+        <div>Enter the code from the game screen</div>
+        <input id="codeInput" maxlength="4" placeholder="CODE" autocomplete="off" autocapitalize="characters" />
+        <button id="pairBtn">Connect</button>
+      </div>
+      <div id="pads">
+        <div class="pad" id="left"><span data-icon="chevronLeft"></span></div>
+        <div class="pad" id="right"><span data-icon="chevronRight"></span></div>
+        <div class="pad" id="drift"><span data-icon="drift"></span>DRIFT</div>
+        <div class="pad" id="nitro"><span data-icon="zap"></span>NITRO</div>
+        <div class="pad" id="brake"><span data-icon="brake"></span>BRAKE</div>
+        <div class="pad" id="gas"><span data-icon="gauge"></span>GAS</div>
+      </div>
+    </div>
+    <script type="module" src="/src/controller.ts"></script>
+  </body>
+</html>

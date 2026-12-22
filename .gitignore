@@ -1,0 +1,12 @@
+node_modules/
+dist/
+*.tsbuildinfo
+.env
+.env.*
+*.log
+logs/
+tools/cap/
+tools/package-lock.json
+.DS_Store
+.idea/
+.vscode/

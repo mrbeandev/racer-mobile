@@ -1,0 +1,344 @@
+[
+  {
+    "name": "Golden Hour",
+    "description": "Matched to the reference art: soft warm sun, blue-tinted shadows, green pines, peach sky. Balanced light, so palette colours render close to their hex values.",
+    "renderer": {
+      "toneMapping": "None",
+      "exposure": 1,
+      "shadows": true
+    },
+    "sun": {
+      "color": "#ffcf9a",
+      "intensity": 5.2,
+      "azimuth": -124,
+      "elevation": 25
+    },
+    "hemi": {
+      "sky": "#cdd6f0",
+      "ground": "#c8a67c",
+      "intensity": 2.0
+    },
+    "fog": {
+      "color": "#f5d6a8",
+      "near": 160,
+      "far": 1900
+    },
+    "terrain": {
+      "nearStrength": 0.35,
+      "terrainNoise": 0.05
+    },
+    "trueMountains": true,
+    "palette": {
+      "skyTop": "#c9d0cd",
+      "skyMid": "#eddcbd",
+      "skyHorizon": "#fbd79c",
+      "cloudLit": "#f8e6cb",
+      "cloudShade": "#dcbd9c",
+      "mtnLit": "#a98c72",
+      "mtnShade": "#8d7768",
+      "mtnFar": "#c9ab88",
+      "terrSun": "#a19c42",
+      "terrShade": "#646b34",
+      "terrFar": "#a59a5c",
+      "terrNear": "#a8a34a",
+      "treeLit": "#6d8436",
+      "treeShade": "#3f5c2c",
+      "trunk": "#6b4630",
+      "rockA": "#a08c7e",
+      "rockB": "#a98f7c",
+      "grass": "#85913c",
+      "road": "#645c5e",
+      "roadWorn": "#5a5254",
+      "line": "#efe6d6",
+      "shoulder": "#b08f64",
+      "curbRed": "#c8463b",
+      "curbWhite": "#ece4d8",
+      "rail": "#8a6f55",
+      "railPost": "#6a523e"
+    }
+  },
+  {
+    "name": "Clear Noon",
+    "description": "Bright high-sun look: short shadows, maximum track readability, consistent lap-to-lap. Sun intensity reduced from 13 to 5.5 to prevent clipped whites on grass/rocks; exposure lowered to 0.95; palette neutralized for clean daylight contrast. Best for time trials and competitive laps.",
+    "renderer": {
+      "toneMapping": "None",
+      "exposure": 0.95,
+      "shadows": true
+    },
+    "sun": {
+      "color": "#f5f0e8",
+      "intensity": 5.5,
+      "azimuth": -124,
+      "elevation": 65
+    },
+    "hemi": {
+      "sky": "#dce4f0",
+      "ground": "#ddd8cc",
+      "intensity": 2.8
+    },
+    "fog": {
+      "color": "#e4e0d6",
+      "near": 900,
+      "far": 2900
+    },
+    "terrain": {
+      "nearStrength": 0.25,
+      "terrainNoise": 0.05
+    },
+    "palette": {
+      "skyTop": "#e6e2d8",
+      "skyMid": "#eae4d8",
+      "skyHorizon": "#e8e2d6",
+      "cloudLit": "#efe8dc",
+      "cloudShade": "#dcd4c2",
+      "terrSun": "#8f8440",
+      "terrShade": "#525038",
+      "grass": "#8a9c50",
+      "road": "#4a4a4c",
+      "roadWorn": "#55565a"
+    }
+  },
+  {
+    "name": "Soft Morning",
+    "description": "Gentle warm light at moderate elevation: softer shadows and lower glare than noon, warm comfort on white/cream surfaces. Sun intensity reduced to 5.0 and exposure to 0.9 to eliminate washed-out feel; palette slightly desaturated for natural morning tones. Good for relaxed play and morning sessions.",
+    "renderer": {
+      "toneMapping": "None",
+      "exposure": 0.9,
+      "shadows": true
+    },
+    "sun": {
+      "color": "#ffe8c0",
+      "intensity": 5.0,
+      "azimuth": -124,
+      "elevation": 32
+    },
+    "hemi": {
+      "sky": "#cfe8ff",
+      "ground": "#e8dcc0",
+      "intensity": 2.8
+    },
+    "fog": {
+      "color": "#e4dbc8",
+      "near": 550,
+      "far": 2600
+    },
+    "terrain": {
+      "nearStrength": 0.28,
+      "terrainNoise": 0.055
+    },
+    "palette": {
+      "skyTop": "#e4e0d4",
+      "skyHorizon": "#e4dbc8",
+      "terrSun": "#8e8342",
+      "grass": "#7e9246",
+      "road": "#4a4a4c",
+      "roadWorn": "#55565a"
+    }
+  },
+  {
+    "name": "Sunset Glow",
+    "description": "Warm golden sun low on the horizon with very strong cool hemisphere fill to keep shadows distinct and bright. Palette shifted to rich green/neutral terraces; road neutralized to stay distinct from warm verges.",
+    "renderer": {
+      "toneMapping": "None",
+      "exposure": 0.95,
+      "shadows": true
+    },
+    "sun": {
+      "color": "#ff9050",
+      "intensity": 4.0,
+      "azimuth": -124,
+      "elevation": 15
+    },
+    "hemi": {
+      "sky": "#7078a0",
+      "ground": "#7078a0",
+      "intensity": 8.0
+    },
+    "fog": {
+      "color": "#f0c080",
+      "near": 450,
+      "far": 2400
+    },
+    "terrain": {
+      "nearStrength": 0.3,
+      "terrainNoise": 0.06
+    },
+    "palette": {
+      "skyTop": "#d8c8b0",
+      "skyHorizon": "#f0c080",
+      "cloudLit": "#f8dab0",
+      "cloudShade": "#b8a890",
+      "mtnLit": "#e8b890",
+      "mtnShade": "#887880",
+      "mtnFar": "#e8c090",
+      "terrSun": "#8aad50",
+      "terrShade": "#6a8038",
+      "terrFar": "#a0b060",
+      "terrNear": "#90b048",
+      "treeLit": "#657830",
+      "treeShade": "#455520",
+      "rockA": "#a09088",
+      "rockB": "#a89888",
+      "grass": "#8aaa48",
+      "road": "#695d42",
+      "roadWorn": "#776a4c"
+    }
+  },
+  {
+    "name": "Overcast / Alpine Haze",
+    "description": "Flat diffuse light behind clouds: sun weak, hemisphere dominant at higher intensity. Terrain given rich green saturation \u2014 overcast reduces contrast but colour should read alive. Warmer hemisphere ground adds pleasant fill to shadows.",
+    "renderer": {
+      "toneMapping": "None",
+      "exposure": 0.95,
+      "shadows": true
+    },
+    "sun": {
+      "color": "#dce0f0",
+      "intensity": 3.5,
+      "azimuth": -124,
+      "elevation": 30
+    },
+    "hemi": {
+      "sky": "#bcc8da",
+      "ground": "#d8d0c0",
+      "intensity": 5.5
+    },
+    "fog": {
+      "color": "#c8d0d8",
+      "near": 350,
+      "far": 1800
+    },
+    "terrain": {
+      "nearStrength": 0.45,
+      "terrainNoise": 0.06
+    },
+    "palette": {
+      "skyTop": "#b8c2d0",
+      "skyMid": "#c4cdd8",
+      "skyHorizon": "#c8d0d8",
+      "cloudLit": "#c8d0d8",
+      "cloudShade": "#b8c0c8",
+      "mtnLit": "#b0a8a0",
+      "mtnShade": "#908880",
+      "mtnFar": "#c0b8b0",
+      "terrSun": "#7a9648",
+      "terrShade": "#5a7235",
+      "terrFar": "#86a050",
+      "terrNear": "#80a048",
+      "treeLit": "#667835",
+      "treeShade": "#3e4c25",
+      "rockA": "#908880",
+      "rockB": "#989088",
+      "grass": "#789848",
+      "road": "#55565a",
+      "roadWorn": "#606268"
+    }
+  },
+  {
+    "name": "Blue Hour / Dusk",
+    "description": "Dim twilight, sun just above horizon: hemisphere light at 6.0 for good visibility; cool blue-grey palette. Road readable, terrain dark for mood. No headlights yet \u2014 night is future work.",
+    "renderer": {
+      "toneMapping": "None",
+      "exposure": 0.9,
+      "shadows": true
+    },
+    "sun": {
+      "color": "#4a6fa5",
+      "intensity": 3.0,
+      "azimuth": -124,
+      "elevation": 4
+    },
+    "hemi": {
+      "sky": "#7a8ea8",
+      "ground": "#4a5868",
+      "intensity": 6.0
+    },
+    "fog": {
+      "color": "#5a6e80",
+      "near": 250,
+      "far": 1500
+    },
+    "terrain": {
+      "nearStrength": 0.35,
+      "terrainNoise": 0.03
+    },
+    "palette": {
+      "skyTop": "#3a4a5a",
+      "skyMid": "#4a5e70",
+      "skyHorizon": "#5a6e80",
+      "cloudLit": "#5a7088",
+      "cloudShade": "#384450",
+      "mtnLit": "#7a7870",
+      "mtnShade": "#504e48",
+      "mtnFar": "#5a5e68",
+      "terrSun": "#5a6850",
+      "terrShade": "#384028",
+      "terrFar": "#5a6068",
+      "terrNear": "#6a7060",
+      "treeLit": "#586040",
+      "treeShade": "#303820",
+      "rockA": "#5a5850",
+      "rockB": "#605e58",
+      "grass": "#5a6848",
+      "road": "#5a6068",
+      "roadWorn": "#686e78"
+    }
+  },
+  {
+    "name": "Golden Hour (classic)",
+    "description": "Frozen copy of the user's chosen look: warm orange sun, long soft shadows, cream horizon. Palette matches DEFAULT_PALETTE exactly; tone mapping None keeps pre-divided albedos color-true.",
+    "renderer": {
+      "toneMapping": "None",
+      "exposure": 0.53,
+      "shadows": true
+    },
+    "sun": {
+      "color": "#ff9f30",
+      "intensity": 9.7,
+      "azimuth": -124,
+      "elevation": 19.5
+    },
+    "hemi": {
+      "sky": "#bae8ff",
+      "ground": "#ffc26e",
+      "intensity": 2.65
+    },
+    "fog": {
+      "color": "#f2d8b6",
+      "near": 375,
+      "far": 2423
+    },
+    "terrain": {
+      "nearStrength": 0.31,
+      "terrainNoise": 0.06
+    },
+    "palette": {
+      "skyTop": "#dcd8cf",
+      "skyMid": "#e2d8ca",
+      "skyHorizon": "#f2d8b6",
+      "cloudLit": "#f1dec2",
+      "cloudShade": "#d8cabb",
+      "mtnLit": "#debf9a",
+      "mtnShade": "#b8a08a",
+      "mtnFar": "#f6d7ae",
+      "terrSun": "#978a46",
+      "terrShade": "#5e5a38",
+      "terrFar": "#9a8769",
+      "terrNear": "#a6a45e",
+      "treeLit": "#5f6534",
+      "treeShade": "#353d27",
+      "trunk": "#5a3a28",
+      "rockA": "#927c75",
+      "rockB": "#9a7e6e",
+      "grass": "#7d9448",
+      "road": "#4f5c7e",
+      "roadWorn": "#5d647e",
+      "line": "#e9dcc6",
+      "shoulder": "#8f8062",
+      "curbRed": "#c9564a",
+      "curbWhite": "#e8e0d2",
+      "rail": "#6f553e",
+      "railPost": "#5a4531"
+    }
+  }
+]
