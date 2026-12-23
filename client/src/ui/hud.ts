@@ -34,7 +34,7 @@ export interface RaceHudState {
   cpTotal: number;
   nitro: number;
   boosting: boolean;
-  board: { rank: number; name: string; isMe: boolean; gapMs: number }[];
+  board: { rank: number; name: string; isMe: boolean; gapMs: number; offline?: boolean }[];
   cars: { id?: string; color?: string; x: number; z: number; isMe: boolean; heading?: number; prog?: number }[];
 }
 
@@ -255,9 +255,9 @@ export class Hud {
     const html = rows.map((b, k) => {
       const i = start + k;
       const rel = me < 0 ? 0 : toLeader[me] - toLeader[i];
-      const gap = b.isMe || Math.abs(rel) < 50 ? "" : `(${rel > 0 ? "+" : ""}${(rel / 1000).toFixed(1)}s)`;
+      const gap = b.offline ? "OFFLINE" : b.isMe || Math.abs(rel) < 50 ? "" : `(${rel > 0 ? "+" : ""}${(rel / 1000).toFixed(1)}s)`;
       const line = k > 0 && !b.isMe && !rows[k - 1].isMe ? "border-top:2px solid rgba(255,255,255,.2);" : "border-top:2px solid transparent;";
-      return `<div style="height:43px;${b.isMe ? "background:rgba(255,255,255,.17);box-shadow:inset 6px 0 0 #f3bb72;" : ""}">
+      return `<div style="height:43px;${b.offline ? "opacity:.5;" : ""}${b.isMe ? "background:rgba(255,255,255,.17);box-shadow:inset 6px 0 0 #f3bb72;" : ""}">
         <div style="margin:0 20px;height:43px;box-sizing:border-box;${line}display:flex;align-items:center;font-size:25px;font-weight:500">
           <span style="width:34px;${b.isMe ? "" : "color:rgba(255,255,255,.62)"}">${b.rank}.</span>
           <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(b.name.toUpperCase())}</span>
@@ -679,7 +679,7 @@ export class Hud {
 
   /** Game-over screen: full classification + race again / main menu. */
   results(
-    standings: { playerId: string; name: string; bestLapMs: number; totalTimeMs: number; bot?: boolean; finished?: boolean }[],
+    standings: { playerId: string; name: string; bestLapMs: number; totalTimeMs: number; bot?: boolean; finished?: boolean; offline?: boolean }[],
     opts: {
       myId: string; track: string; laps: number; newRecord: boolean;
       /** Livery per player, and a picture per livery. */
@@ -710,7 +710,7 @@ export class Hud {
       const mine = r.playerId === opts.myId;
       return `<div class="r ${mine ? "me" : ""}" style="animation-delay:${0.12 + i * 0.05}s">
         <i class="${dnf ? "" : `m${i + 1}`}">${i + 1}</i>${car(r.playerId)}
-        <b>${escapeHtml(r.name)}${mine ? "<em>YOU</em>" : r.bot ? "<em>BOT</em>" : ""}</b>
+        <b>${escapeHtml(r.name)}${mine ? "<em>YOU</em>" : r.bot ? "<em>BOT</em>" : r.offline ? "<em>OFFLINE</em>" : ""}</b>
         <span>${dnf ? "DNF" : i === 0 || !winner ? fmt(r.totalTimeMs) : `+${((r.totalTimeMs - winner.totalTimeMs) / 1000).toFixed(3)}`}</span>
         <span class="${r.bestLapMs && r.bestLapMs === fastest ? "fast" : "dim"}">${r.bestLapMs ? fmt(r.bestLapMs) : "--"}</span></div>`;
     }).join("");

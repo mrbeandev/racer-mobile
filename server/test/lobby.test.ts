@@ -63,3 +63,23 @@ test("scanned QR: invite links and codes only", () => {
   assert.equal(roomCodeIn(" abcde "), "ABCDE");
   for (const t of ["https://racer.mrbean.dev/controller.html?code=ABCD", "https://example.com", "hello world", ""]) assert.equal(roomCodeIn(t), null);
 });
+
+test("waiting room: only the host changes the map, and everybody must be ready again", () => {
+  const { room, lobby } = make();
+  for (const id of ["a", "b", "c"]) room.addPlayer(id, id, null);
+  room.setReady("b", true);
+  room.setTrack("b", "palm-coast");
+  assert.equal(room.trackId, "sunset-ridge", "guests can't");
+  for (const bad of ["nope", "proc-99999", undefined, 5]) room.setTrack("a", bad);
+  assert.equal(room.trackId, "sunset-ridge", "unknown maps are ignored");
+  room.setTrack("a", "sunset-ridge");
+  assert.equal(room.players.get("b")!.ready, true, "same map: nothing happens");
+  room.setTrack("a", "palm-coast");
+  assert.equal(lobby().trackId, "palm-coast");
+  assert.equal(room.track.def.id, "palm-coast");
+  assert.deepEqual(lobby().players.map((p) => p.ready), [false, false, false]);
+  for (const id of ["a", "b", "c"]) room.setReady(id, true);
+  assert.equal(room.phase, "countdown");
+  room.setTrack("a", "frostbite");
+  assert.equal(room.trackId, "palm-coast", "not once the race is starting");
+});

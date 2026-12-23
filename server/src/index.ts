@@ -12,7 +12,6 @@ import {
   MAX_PLAYERS,
   packSnapshot,
   type Pose,
-  EMPTY_INPUT,
   InputQueue,
   type Room,
   liveryIndex,
@@ -34,7 +33,7 @@ const pairing = new Pairing();
 const seatTokens = new WeakMap<object, string>();
 /** Bound on memory if someone keeps creating rooms. */
 const MAX_ROOMS = 500;
-/** Disconnected players stay in their room for this long so a page refresh can reconnect. */
+/** Nobody waits longer than this for a lost player: the seat in the waiting room is freed, a race may end without them. */
 const DISCONNECT_GRACE_MS = 15_000;
 const pendingRemovals = new Map<string, ReturnType<typeof setTimeout>>();
 
@@ -53,7 +52,7 @@ function scheduleRemoval(roomCode: string, playerId: string): void {
       const room = manager.rooms.get(roomCode);
       const player = room?.players.get(playerId);
       if (room && player && !player.ws) {
-        room.removePlayer(playerId);
+        room.leave(playerId);
       }
     }, DISCONNECT_GRACE_MS)
   );
@@ -332,10 +331,7 @@ wss.on("connection", (ws) => {
             roomsBySocket.delete(oldWs);
             oldWs.close();
           }
-          existing.ws = ws;
-          existing.lastInputAt = 0; // stale input check => coast until the new page sends input
-          existing.input = { ...EMPTY_INPUT };
-          existing.steps = null;
+          room.reconnect(existing.id, ws);
           roomsBySocket.set(ws, { roomCode: room.code, playerId: existing.id });
           ws.send(JSON.stringify(joinedPayload(room, existing.id)));
           room.broadcastLobby(); // no longer shown as away
@@ -417,12 +413,13 @@ wss.on("connection", (ws) => {
       room.setReady(player.id, !!msg.on);
     } else if (msg.t === "car") {
       room.setCar(player.id, msg.car);
+    } else if (msg.t === "track") {
+      room.setTrack(player.id, msg.trackId);
     } else if (msg.t === "rematch") {
       if (player.host) room.mode === "multi" ? room.backToLobby() : room.rematch();
     } else if (msg.t === "leave") {
       roomsBySocket.delete(ws);
-      player.ws = null;
-      room.removePlayer(player.id);
+      room.leave(player.id);
     }
   });
 
@@ -435,10 +432,7 @@ wss.on("connection", (ws) => {
       const room = manager.rooms.get(ctx.roomCode);
       const player = room?.players.get(ctx.playerId);
       if (room && player && player.ws === ws) {
-        player.ws = null;
-        player.lastInputAt = 0;
-        room.setReady(player.id, false); // a race must not start without them
-        if (room.phase === "lobby") room.broadcastLobby();
+        room.disconnect(player.id);
         scheduleRemoval(ctx.roomCode, ctx.playerId);
       }
     }

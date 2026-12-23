@@ -12,6 +12,7 @@ node racetest.mjs
 |---|---|
 | `racetest.mjs` | Full races, pause, refresh, reset, race again |
 | `badnet.mjs` | Two players over a slow, unstable connection |
+| `offlinetest.mjs` | Leaving and refreshing in the middle of an online race |
 | `lobbytest.mjs` | Lobby, QR scan and waiting room with six players (needs ffmpeg) |
 | `padtest.mjs` | Phone controller |
 | `apptest.mjs` | Install page, offline start, updates, results screen |

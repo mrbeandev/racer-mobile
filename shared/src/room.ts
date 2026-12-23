@@ -1,6 +1,7 @@
 import { MAX_HUMANS, MAX_PLAYERS, MIN_HUMANS, round4, type Pose, type CarSnapshot, type GameMode, type RoomPhase, type ServerMsg } from "./protocol.js";
 import { LIVERIES, liveryIndex } from "./liveries.js";
 import { TRACKS, getTrack } from "./track.js";
+import { PROCEDURAL_TRACKS } from "./trackgen.js";
 import { TrackRuntime } from "./trackRuntime.js";
 import { EMPTY_INPUT, isRaceFinished, makeCar, stepCar, type CarInput, type CarState } from "./physics.js";
 import { collideCar, resolveCarPair } from "./collision.js";
@@ -21,6 +22,9 @@ export interface Peer {
 /** Brake input applied to cars that have finished (coast-down over ~4-5 s). */
 export const FINISH_BRAKE = 0.3;
 
+/** A dropped connection shorter than this costs nothing: the car just rolls on. */
+const OFFLINE_AFTER_MS = 2000;
+
 interface Player {
   id: string;
   name: string;
@@ -39,6 +43,12 @@ interface Player {
   /** Step inputs from an online game page; null in a local race, which sets `input` directly. */
   steps: InputQueue | null;
   livery: number;            // livery index
+  /** Connection lost for this long during the race, ms; null while connected. */
+  lostMs: number | null;
+  /** Not in the race right now: car parked and out of everyone's way, progress frozen, ranked last. */
+  offline: boolean;
+  /** Left, or away too long for anyone to wait. The seat still works until the race is over. */
+  gone: boolean;
   bot: boolean;            // true for AI drivers
   botDriver?: BotDriver;   // attached when bot
 }
@@ -120,6 +130,9 @@ export class Room {
       lastInputAt: 0,
       steps: null,
       livery: livery,
+      lostMs: null,
+      offline: false,
+      gone: false,
       bot,
     };
     this.players.set(id, player);
@@ -168,12 +181,64 @@ export class Room {
     this.players.delete(id);
     this.lastLapSeen.delete(id);
     this.lastActivity = Date.now();
-    const humans = [...this.players.values()].filter((p) => !p.bot);
-    if (humans.length > 0 && !humans.some((p) => p.host)) {
-      humans[0].host = true;
-    }
+    this.passHost();
     this.broadcastLobby();
     this.startIfReady(); // the one who left may have been the last not ready
+  }
+
+  /** The host is always someone who is still here. */
+  private passHost() {
+    const here = [...this.players.values()].filter((p) => !p.bot && !p.gone);
+    if (here.length === 0 || here.some((p) => p.host)) return;
+    for (const p of this.players.values()) p.host = p === here[0];
+  }
+
+  /** Connection lost, perhaps only a page refresh: the seat stays. */
+  disconnect(id: string) {
+    const p = this.players.get(id);
+    if (!p) return;
+    p.ws = null;
+    p.lastInputAt = 0;
+    p.lostMs = 0;
+    p.ready = false; // a race must not start without them
+    this.broadcastLobby();
+  }
+
+  /**
+   * Left on purpose, or did not come back in time. In the waiting room the seat
+   * is freed. Once a race is on they stay in the standings, offline, and may
+   * still come back until it is over.
+   */
+  leave(id: string) {
+    const p = this.players.get(id);
+    if (!p) return;
+    p.ws = null;
+    if (this.phase === "lobby") return this.removePlayer(id);
+    p.gone = true;
+    this.park(p);
+    this.lastActivity = Date.now();
+    this.passHost();
+    this.broadcastLobby();
+  }
+
+  /** Back in the same seat: the race goes on from where they left it. */
+  reconnect(id: string, ws: Peer) {
+    const p = this.players.get(id);
+    if (!p) return;
+    p.ws = ws;
+    p.lostMs = null;
+    p.offline = p.gone = false;
+    p.lastInputAt = 0; // coast until the new page sends input
+    p.input = { ...EMPTY_INPUT };
+    p.steps = null;
+    this.lastActivity = Date.now();
+    this.passHost();
+  }
+
+  private park(p: Player) {
+    p.offline = true;
+    p.steps = null;
+    if (p.car && !p.car.finished) p.car.speed = p.car.lateral = p.car.air = p.car.vy = 0;
   }
 
   /* ── waiting room (online) ─────────────────────────────── */
@@ -194,6 +259,18 @@ export class Room {
     this.broadcastLobby();
   }
 
+  /** Another map. Everybody has to press Ready again: they agreed to the old one. */
+  setTrack(id: string, trackId: unknown) {
+    if (!this.players.get(id)?.host || this.phase !== "lobby" || trackId === this.trackId) return;
+    const def = [...TRACKS, ...PROCEDURAL_TRACKS].find((t) => t.id === trackId);
+    if (!def) return;
+    this.trackId = def.id;
+    this.track = new TrackRuntime(getTrack(def.id));
+    for (const p of this.players.values()) p.ready = false;
+    this.lastActivity = Date.now();
+    this.broadcastLobby();
+  }
+
   private startIfReady(nowMs = Date.now()) {
     if (this.mode !== "multi" || this.phase !== "lobby") return;
     const all = [...this.players.values()];
@@ -205,7 +282,13 @@ export class Room {
     if (this.phase !== "finished") return;
     this.phase = "lobby";
     this.lastActivity = Date.now();
-    for (const p of this.players.values()) {
+    for (const p of [...this.players.values()]) {
+      if (p.gone) {
+        this.players.delete(p.id);
+        this.lastLapSeen.delete(p.id);
+        continue;
+      }
+      p.offline = false;
       p.ready = false;
       p.car = null;
       p.steps = null;
@@ -300,6 +383,8 @@ export class Room {
 
     for (const p of this.players.values()) {
       if (!p.car) continue;
+      if (p.lostMs !== null && !p.offline && (p.lostMs += dtClamped * 1000) > OFFLINE_AFTER_MS) this.park(p);
+      if (p.offline && !p.car.finished) continue;
       if (p.car.finished) {
         // past the line: coast to a stop in a straight line (no steering, gentle
         // brake; handbrake once stopped so the brake never turns into reverse)
@@ -313,7 +398,7 @@ export class Room {
       let steps: { input: CarInput; pose?: Pose }[];
       if (p.bot) {
         const others = [];
-        for (const o of this.players.values()) if (o !== p && o.car) others.push(o.car);
+        for (const o of this.players.values()) if (o !== p && o.car && !o.offline) others.push(o.car);
         steps = [{ input: p.botDriver!.input(p.car, dtClamped, nowMs, others) }];
       } else if (p.steps) {
         steps = p.steps.take();
@@ -349,7 +434,7 @@ export class Room {
     // car-vs-car contacts, finished cars included (they are still on the road).
     // Two passes settle groups; a car pushed into a rail is pushed back out.
     // Online players settle their own contacts (adoptPose), so theirs stay put here.
-    const all = [...this.players.values()].filter((p) => p.car);
+    const all = [...this.players.values()].filter((p) => p.car && !p.offline);
     const cars = all.map((p) => p.car!);
     const own = all.map((p) => !!p.steps && !p.car!.finished);
     for (let pass = 0; pass < 2; pass++) {
@@ -368,13 +453,15 @@ export class Room {
     if (this.phase === "racing") {
       // once every human has crossed the line, give the rest 20 s, then end
       // (unfinished cars are classified DNF in their running order)
-      const humans = [...this.players.values()].filter((p) => !p.bot && p.car);
+      const humans = [...this.players.values()].filter((p) => !p.bot && p.car && !p.gone);
       if (humans.length > 0 && humans.every((p) => p.car!.finished)) {
         this.endAt = Math.min(this.endAt ?? Infinity, nowMs + 20_000);
       } else if (humans.some((p) => p.car!.finished)) {
         this.endAt ??= nowMs + 60_000; // someone who went away can't hold up the results
       }
-      if (cars.length > 0 && (cars.every((c) => c.finished) || (this.endAt != null && nowMs >= this.endAt))) {
+      // nobody waits for those who left; someone refreshing the page does get the time
+      const racers = [...this.players.values()].filter((p) => p.car);
+      if (racers.length > 0 && (racers.every((p) => p.car!.finished || p.gone) || (this.endAt != null && nowMs >= this.endAt))) {
         this.phase = "finished";
         this.sendResults();
         return;
@@ -398,7 +485,7 @@ export class Room {
       let fastest = -1;
       for (const o of this.players.values()) {
         // 30 m: the other car is a round trip further on that screen
-        if (o === p || !o.car || Math.hypot(o.car.x - x, o.car.z - z) > 30) continue;
+        if (o === p || !o.car || o.offline || Math.hypot(o.car.x - x, o.car.z - z) > 30) continue;
         fastest = Math.max(fastest, o.peak);
       }
       if (fastest < 0 || off > 2) return;
@@ -463,6 +550,7 @@ export class Room {
     const x = a.car!, y = b.car!;
     if (x.finished && y.finished) return x.finishTimeMs! - y.finishTimeMs!;
     if (x.finished !== y.finished) return x.finished ? -1 : 1;
+    if (a.offline !== b.offline) return a.offline ? 1 : -1;
     return this.progressOf(y) - this.progressOf(x);
   };
 
@@ -516,6 +604,7 @@ export class Room {
         nitro: round4(c.nitro),
         boosting: c.boosting,
         spent: c.nitroSpent || undefined,
+        offline: (p.offline && !c.finished) || undefined,
         gapMs,
         prog: Math.round(this.raceProgressOf(c) * 1e4) / 1e4,
         sim: p.sim,
@@ -534,6 +623,7 @@ export class Room {
       totalTimeMs: Math.round(p.car!.finishTimeMs ?? 0),
       bot: p.bot || undefined,
       finished: p.car!.finished,
+      offline: p.offline || undefined,
     }));
     if (playerId) this.send(playerId, { t: "results", standings });
     else this.broadcast({ t: "results", standings });

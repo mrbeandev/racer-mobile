@@ -35,7 +35,7 @@ export class RoomManager {
   gc() {
     const now = Date.now();
     for (const [code, room] of this.rooms) {
-      const hasHumans = [...room.players.values()].some((p) => !p.bot);
+      const hasHumans = [...room.players.values()].some((p) => !p.bot && !p.gone);
       // Empty rooms OR rooms with only bots
       if (room.players.size === 0 || !hasHumans) {
         const ttl = !hasHumans && room.players.size > 0 ? BOT_ONLY_TTL_MS : ROOM_TTL_MS;

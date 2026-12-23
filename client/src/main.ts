@@ -182,6 +182,9 @@ menu.setCallbacks({
   onCar(car) {
     net.send({ t: "car", car });
   },
+  onTrack(trackId) {
+    net.send({ t: "track", trackId });
+  },
   onLeave: () => goHome(),
   onSettings: showSettings,
   onRequestPair() {
@@ -221,7 +224,7 @@ phone.onChange = () => {
 
 /* ── Reconnect to the same seat after a dropped connection ─ */
 
-const RECONNECT_FOR_MS = 14_000; // the server keeps the seat for 15 s
+const RECONNECT_FOR_MS = 120_000; // during a race the seat stays until the end
 let reconnecting = false;
 /** Dropped and not seated again yet: hold the car, inputs would go nowhere. */
 let unseated = false;
@@ -255,6 +258,13 @@ async function reconnect(): Promise<void> {
 /* ── Network message router ──────────────────────────────── */
 
 net.on(onMessage);
+function useTrack(id: string): void {
+  curTrackId = id;
+  hud.setTrack(sampleTrack(getTrack(id), 24));
+  netstate.track = predictionTrack(id);
+  laps = getTrack(id).laps;
+}
+
 function onMessage(msg: ServerMsg): void {
   switch (msg.t) {
     case "joined": {
@@ -264,15 +274,11 @@ function onMessage(msg: ServerMsg): void {
       predictor?.reset();
       myId = msg.playerId;
       roomCode = msg.roomCode;
-      curTrackId = msg.trackId;
-      const samples = sampleTrack(getTrack(curTrackId), 24);
-      hud.setTrack(samples);
+      useTrack(msg.trackId);
       nameById.clear();
       rememberPlayers(msg.players);
       isHost = msg.hostId === myId;
       netstate.setLocalId(myId);
-      netstate.track = predictionTrack(curTrackId);
-      laps = getTrack(curTrackId).laps;
       if (msg.token) rememberToken(roomCode, msg.token);
       setRoomUrl(roomCode);
       if (msg.phase === "racing") {
@@ -297,7 +303,11 @@ function onMessage(msg: ServerMsg): void {
 
     case "lobby": {
       rememberPlayers(msg.players);
-      menu.setPlayers(msg.players, msg.hostId);
+      if (msg.trackId !== curTrackId) {
+        useTrack(msg.trackId); // the host picked another map
+        previewSoon();
+      }
+      menu.setPlayers(msg.players, msg.hostId, msg.trackId);
       isHost = msg.hostId === myId;
       if (msg.phase === "lobby" && inRace && !game) {
         leaveRaceScreen();
@@ -331,7 +341,12 @@ function onMessage(msg: ServerMsg): void {
     }
 
     case "snapshot": {
-      if (!game) netstate.push(msg);
+      // parked cars of offline players are not drawn and can't be hit
+      if (!game) netstate.push({ cars: msg.cars.filter((c) => !c.offline) });
+      for (const c of msg.cars) {
+        const was = lastSnap?.cars.find((o) => o.id === c.id);
+        if (was && c.id !== myId && !was.offline !== !c.offline && c.lap < laps) hud.flash(`${nameById.get(c.id) ?? "A player"} ${c.offline ? "went offline" : "is back"}`);
+      }
       telemetry.snapshot();
       const local = msg.cars.find(c => c.id === myId);
       if (local && !localFinished && local.lap >= laps) {
@@ -343,7 +358,7 @@ function onMessage(msg: ServerMsg): void {
       }
       if (local && predictor && !game && !localFinished) {
         const others = msg.cars
-          .filter((c) => c.id !== myId && c.lap < laps)
+          .filter((c) => c.id !== myId && c.lap < laps && !c.offline)
           .map((c) => ({ x: c.x, z: c.z, heading: c.heading, speed: c.speed, lateral: c.lateral, air: c.air, yawRate: netstate.yawRate(c.id) }));
         predictor.reconcile(local, Date.now(), others);
       }
@@ -829,8 +844,8 @@ function drawHud(now: number, cars: RenderCar[]) {
     nitro: !game && predictor?.active ? predictor.nitro : mine.nitro, boosting: !!me.boosting,
     board: [...snap.cars]
       .sort((a, b) => a.pos - b.pos)
-      .map((c) => ({ rank: c.pos, name: nameById.get(c.id) ?? c.id.slice(0, 4), isMe: c.id === myId, gapMs: c.gapMs })),
-    cars: snap.cars.map((c) => {
+      .map((c) => ({ rank: c.pos, name: nameById.get(c.id) ?? c.id.slice(0, 4), isMe: c.id === myId, gapMs: c.gapMs, offline: !!c.offline })),
+    cars: snap.cars.filter((c) => !c.offline).map((c) => {
       const r = at.get(c.id) ?? c;
       return { id: c.id, color: LIVERIES[carById.get(c.id) ?? 0].paint, x: r.x, z: r.z, isMe: c.id === myId, heading: r.heading, prog: c.prog };
     }),

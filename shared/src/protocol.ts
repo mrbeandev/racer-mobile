@@ -1,6 +1,6 @@
 // Wire protocol v1 — single source of truth for server + client.
 
-export const PROTOCOL_VERSION = 6;
+export const PROTOCOL_VERSION = 7;
 export const TICK_HZ = 30;
 export const SNAPSHOT_HZ = 30; // = TICK_HZ: one snapshot per tick, even 33 ms spacing
 /** Cars on the grid (bots included). */
@@ -68,6 +68,12 @@ export interface CarMsg {
   car: number;
 }
 
+/** Waiting room, host only: race on another map. */
+export interface TrackMsg {
+  t: "track";
+  trackId: string;
+}
+
 /** Leaving on purpose: free the seat now instead of keeping it for a reconnect. */
 export interface LeaveMsg {
   t: "leave";
@@ -125,7 +131,7 @@ export interface PeerMsg {
   data: string;
 }
 
-export type ClientMsg = PeerMsg | JoinMsg | InputMsg | StartMsg | ReadyMsg | CarMsg | LeaveMsg | RematchMsg | PairMsg | CtlJoinMsg | CtlInputMsg | RtcMsg;
+export type ClientMsg = PeerMsg | JoinMsg | InputMsg | StartMsg | ReadyMsg | CarMsg | TrackMsg | LeaveMsg | RematchMsg | PairMsg | CtlJoinMsg | CtlInputMsg | RtcMsg;
 
 // ---- Server -> Client ----
 
@@ -155,6 +161,7 @@ export interface CarSnapshot {
   nitro: number; // 0..1 boost meter remaining
   boosting: boolean; // nitro thrust currently applied
   spent?: boolean; // nitro locked until the button is released
+  offline?: boolean; // player left or lost the connection: car parked, ranked last
   gapMs: number; // estimated time gap to the car ahead, ms; 0 for the leader
   prog?: number; // whole-race progress 0..1 (start line -> finish after the last lap)
   /** Milliseconds this car has been simulated since GO: its own clock, even when its inputs arrive in bursts. */
@@ -211,7 +218,7 @@ export interface RaceEventMsg {
 
 export interface ResultsMsg {
   t: "results";
-  standings: { playerId: string; name: string; bestLapMs: number; totalTimeMs: number; bot?: boolean; finished?: boolean }[];
+  standings: { playerId: string; name: string; bestLapMs: number; totalTimeMs: number; bot?: boolean; finished?: boolean; offline?: boolean }[];
 }
 
 export interface ErrorMsg {
@@ -263,6 +270,7 @@ export function isClientMsg(m: unknown): m is ClientMsg {
     t === "start" ||
     t === "ready" ||
     t === "car" ||
+    t === "track" ||
     t === "leave" ||
     t === "rematch" ||
     t === "pair" ||
@@ -297,7 +305,7 @@ export function packSnapshot(m: SnapshotMsg): PackedSnapshot {
     t: "s", k: m.tick, at: Math.round(m.serverTime), n: m.cpTotal,
     c: m.cars.map((c) => [
       c.id, c.x, c.z, c.heading, c.speed, c.lateral, c.lap, c.cp, c.pos, c.nitro,
-      (c.boosting ? 1 : 0) | (c.spent ? 2 : 0), c.gapMs, c.prog ?? 0, Math.round(c.sim), c.ack ?? -1, c.air, c.vy,
+      (c.boosting ? 1 : 0) | (c.spent ? 2 : 0) | (c.offline ? 4 : 0), c.gapMs, c.prog ?? 0, Math.round(c.sim), c.ack ?? -1, c.air, c.vy,
     ]),
   };
 }
@@ -309,7 +317,7 @@ export function unpackSnapshot(p: PackedSnapshot): SnapshotMsg {
       const [x, z, heading, speed, lateral, lap, cp, pos, nitro, flags, gapMs, prog, sim, ack, air, vy] = r.slice(1) as number[];
       return {
         id: r[0] as string, x, z, heading, speed, lateral, air, vy, lap, cp, pos, nitro, gapMs, prog, sim,
-        boosting: !!(flags & 1), spent: !!(flags & 2) || undefined, ack: ack < 0 ? undefined : ack,
+        boosting: !!(flags & 1), spent: !!(flags & 2) || undefined, offline: !!(flags & 4) || undefined, ack: ack < 0 ? undefined : ack,
       };
     }),
   };

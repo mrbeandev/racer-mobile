@@ -31,6 +31,8 @@ export interface MenuCallbacks {
   onReady(on: boolean): void;
   /** Car changed in the waiting room. */
   onCar(car: number): void;
+  /** Host picked another map in the waiting room. */
+  onTrack(trackId: string): void;
   onLeave(): void;
   onSettings(): void;
   onRequestPair(): void;
@@ -52,6 +54,10 @@ const ls = {
 
 const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+
+/** Picture and name of a map, for the buttons that open the map picker. */
+const mapLabel = (id: string, canChange: boolean) =>
+  `<img src="${publicUrl(`/maps/${id}.webp`)}" alt=""><b>${esc(getTrack(id).name)}</b>${canChange ? "<span>Change</span>" : ""}`;
 
 const CSS = `
 .mn{position:absolute;inset:0;display:flex;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;
@@ -96,12 +102,15 @@ const CSS = `
 .mn .scan{display:flex;align-items:center;gap:8px;padding:0 18px;border:0;border-radius:8px;background:rgba(255,255,255,.18);color:#fff;font:700 17px ${FONT};cursor:pointer}
 .mn .gear{position:fixed;z-index:4;right:max(14px,env(safe-area-inset-right));top:12px;width:48px;height:48px;border-radius:50%;border:2px solid rgba(255,255,255,.55);background:rgba(30,36,44,.7);color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;touch-action:manipulation}
 .mn .gear:hover{background:${ACCENT};border-color:${ACCENT}}
-.mn .wtop span{padding-right:60px}
+.mn .wtop .trk{justify-self:end;max-width:300px}
+.mn .trk:disabled{cursor:default}
+/* the settings button sits in the same corner on narrow screens */
+@media (max-width:1230px){.mn .wtop{padding-right:60px}}
+@media (max-width:760px){.mn .wtop{grid-template-columns:auto auto minmax(0,1fr)}}
 /* waiting room */
 .mn.wt{background:rgba(24,30,38,.74);padding:18px max(20px,env(safe-area-inset-right)) 18px max(20px,env(safe-area-inset-left))}
 .mn.wt .box{width:min(1080px,100%);margin:auto;gap:14px}
 .mn .wtop{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px}
-.mn .wtop span{text-align:right;color:rgba(255,255,255,.75);font-size:16px}
 .mn .wmain{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px}
 .mn .share{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:14px 18px}
 .mn .share canvas{width:190px!important;height:190px!important;border-radius:8px}
@@ -237,6 +246,10 @@ export class Menu {
   private pair: { code: string; url: string } | null = null;
   private phoneConnected = false;
   private roomUrl = "";
+  /** Map of the room, and a note after the host changed it. */
+  private roomTrack = "";
+  private mapNote = "";
+  private closeMaps: (() => void) | null = null;
   private thumbs: string[] = [];
 
   constructor(private container: HTMLElement) {
@@ -299,6 +312,7 @@ export class Menu {
   }
 
   hide(): void {
+    this.closeMaps?.(); // the race started behind the map picker
     this.root?.remove();
     this.root = null;
   }
@@ -349,10 +363,10 @@ export class Menu {
     const name = $<HTMLInputElement>("mnName");
     const paintTrack = () => {
       const t = getTrack(this.track);
-      $("mnTrack").innerHTML = `<img src="${publicUrl(`/maps/${t.id}.webp`)}" alt=""><b>${esc(t.name)}</b><span>Change</span>`;
+      $("mnTrack").innerHTML = mapLabel(t.id, true);
     };
     paintTrack();
-    $("mnTrack").addEventListener("click", () => this.pickMap(() => { paintTrack(); this.cb?.onPreview(); }));
+    $("mnTrack").addEventListener("click", () => this.pickMap(this.track, () => { paintTrack(); this.cb?.onPreview(); }));
     const paintCar = () => {
       $("mnCar").innerHTML = `<b>${esc(LIVERIES[this.car].name)}</b>${LIVERIES.map((_, i) => `<i class="${i === this.car ? "on" : ""}"></i>`).join("")}`;
     };
@@ -427,7 +441,7 @@ export class Menu {
   }
 
   /** Full-screen map choice with an aerial picture of each. */
-  private pickMap(done: () => void): void {
+  private pickMap(current: string, done: (id: string) => void): void {
     const el = document.createElement("div");
     el.className = "mnmaps";
     el.innerHTML = `<header><button class="back" type="button">${icon("arrowLeft")} Back</button><h2>Choose a map</h2><span></span></header><div class="grid">${ALL_TRACKS.map(({ id }) => {
@@ -437,14 +451,15 @@ export class Menu {
       const d = pts.map(([x, z], i) => `${i ? "L" : "M"}${(29 + (x - x0 - w / 2) * k).toFixed(1)} ${(22 + (z - z0 - h / 2) * k).toFixed(1)}`).join("");
       const km = pts.reduce((a, p, i) => a + Math.hypot(p[0] - pts[(i + 1) % pts.length][0], p[1] - pts[(i + 1) % pts.length][1]), 0) / 1000;
       const jumps = t.ramps?.length ?? 0, best = Number(ls.get(`racer-best2-${id}`, "0"));
-      return `<button type="button" class="map ${id === this.track ? "on" : ""}" data-id="${id}">
+      return `<button type="button" class="map ${id === current ? "on" : ""}" data-id="${id}">
         <img src="${publicUrl(`/maps/${id}.webp`)}" alt="" loading="lazy">
         <svg viewBox="0 0 58 44"><path d="${d}Z"/></svg>
         <div><b>${esc(t.name)}</b><small>${esc(t.about ?? "")}</small>
         <em>${km.toFixed(1)} km · ${jumps} jump${jumps === 1 ? "" : "s"}${best ? ` · best ${(best / 1000).toFixed(2)} s` : ""}</em></div></button>`;
     }).join("")}</div>`;
     this.container.appendChild(el);
-    const close = () => { el.remove(); window.removeEventListener("keydown", esc_, true); };
+    const close = () => { el.remove(); window.removeEventListener("keydown", esc_, true); this.closeMaps = null; };
+    this.closeMaps = close;
     const esc_ = (e: KeyboardEvent) => { if (e.code === "Escape") { e.stopPropagation(); close(); } };
     window.addEventListener("keydown", esc_, true);
     el.querySelector(".back")!.addEventListener("click", close);
@@ -453,7 +468,7 @@ export class Menu {
       if (!id) return;
       ls.set("racer-track", id);
       close();
-      done();
+      done(id);
     });
     el.querySelector(".map.on")?.scrollIntoView({ block: "nearest" });
   }
@@ -485,8 +500,10 @@ export class Menu {
     this.mode = "multi";
     this.players = info.players;
     this.hostId = info.hostId;
+    this.roomTrack = info.trackId;
+    this.mapNote = "";
     const r = this.mount(`
-      <div class="wtop"><button class="back" id="mnBack">${icon("arrowLeft")} Leave</button><h2>Waiting room</h2><span>${esc(getTrack(info.trackId).name)}</span></div>
+      <div class="wtop"><button class="back" id="mnBack">${icon("arrowLeft")} Leave</button><h2>Waiting room</h2><button class="trk" id="mnRoomMap" type="button"></button></div>
       <div class="wmain">
         <div class="panel share">
           <canvas id="mnRoomQr"></canvas>
@@ -508,6 +525,7 @@ export class Menu {
       <div class="modal" id="mnPairBox" hidden><div class="panel"><button class="back" id="mnPairClose">${icon("close")} Close</button><div id="mnDetail"></div></div></div>`, "wt");
     void QRCode.toCanvas(r.querySelector("#mnRoomQr") as HTMLCanvasElement, info.url, { width: 380, margin: 2 });
     r.querySelector("#mnBack")!.addEventListener("click", () => this.cb?.onLeave());
+    r.querySelector("#mnRoomMap")!.addEventListener("click", () => this.pickMap(this.roomTrack, (id) => this.cb?.onTrack(id)));
     r.querySelector("#mnInvite")!.addEventListener("click", (e) => void this.share(e.currentTarget as HTMLElement));
     const box = r.querySelector<HTMLElement>("#mnPairBox")!;
     r.querySelector("#mnPairClose")!.addEventListener("click", () => { box.hidden = true; });
@@ -565,12 +583,17 @@ export class Menu {
     });
     while (cards.length < MAX_HUMANS) cards.push(`<div class="slot open">Open seat</div>`);
     box.innerHTML = cards.join("");
+    const map = r.querySelector<HTMLButtonElement>("#mnRoomMap")!;
+    const host = this.hostId === this.myId;
+    map.innerHTML = mapLabel(this.roomTrack, host);
+    map.disabled = !host;
+    map.title = host ? "Change the map" : "The host chooses the map";
     const ready = this.players.filter((p) => p.ready).length;
     const b = r.querySelector<HTMLButtonElement>("#mnReady")!;
     b.classList.toggle("is", !!this.me?.ready);
     b.innerHTML = this.me?.ready ? `${icon("check", 20)} Ready (tap to cancel)` : `${icon("flag", 20)} I'm ready`;
     r.querySelector("#mnErr")!.textContent =
-      this.players.length < MIN_HUMANS ? "Waiting for friends to join" : `${ready} of ${this.players.length} ready. The race starts when everyone is ready.`;
+      this.players.length < MIN_HUMANS ? `${this.mapNote}Waiting for friends to join` : this.mapNote && !this.me?.ready ? `${this.mapNote}Press ready to race on it.` : `${ready} of ${this.players.length} ready. The race starts when everyone is ready.`;
   }
 
   /* ── local races: controller choice ────────────────────── */
@@ -667,7 +690,9 @@ export class Menu {
     void QRCode.toCanvas(d.querySelector("#mnQr") as HTMLCanvasElement, this.pair.url, { width: 200, margin: 2 });
   }
 
-  setPlayers(players: PlayerInfo[], hostId: string): void {
+  setPlayers(players: PlayerInfo[], hostId: string, trackId: string): void {
+    if (trackId !== this.roomTrack) this.mapNote = `Map changed to ${getTrack(trackId).name}. `;
+    this.roomTrack = trackId;
     this.players = players;
     this.hostId = hostId;
     this.renderSlots();
